@@ -1,4 +1,4 @@
-/* 拾课本 · Pages 展示页 —— 纯静态在线书目浏览(无后端) */
+/* 拾课本 · Pages 展示页 —— 纯静态在线书目浏览(无后端) · rev3 */
 'use strict';
 (function () {
   const $ = (s, r) => (r || document).querySelector(s);
