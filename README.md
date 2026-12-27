@@ -3,6 +3,8 @@
 从[国家中小学智慧教育平台](https://basic.smartedu.cn/tchMaterial/)取回电子课本 PDF 的轻量网站。
 浅色极简人文风界面,支持单本下载、勾选批量、整册 ZIP 打包、下载任务队列与本地记录。
 
+**在线展示页(GitHub Pages):** https://kimdomg.github.io/shikeben/ —— 纯静态浏览 3011 本教材与真实封面、搜索书目、点封面跳转官网预览;完整体验(打包 ZIP / 任务队列 / 直接下载 PDF)请部署 PHP 版。
+
 ![首页](docs/hero.png)
 
 ## 特点
