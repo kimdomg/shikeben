@@ -166,6 +166,103 @@
 </footer>
 
 <div class="toast" id="toast" role="status" hidden></div>
-<script src="showcase-r4.js" defer></script>
+<script>
+/* 纯静态书目浏览: 内联实现,不依赖外部脚本缓存 */
+document.addEventListener('DOMContentLoaded', function () {
+  var CAT = null, rows = [], shown = 0, CHUNK = 24;
+  var ENTRY = 'https://basic.smartedu.cn/tchMaterial/detail?contentType=assets_document&contentId=';
+  function $(s, r) { return (r || document).querySelector(s); }
+  function clean(n) {
+    var s = String(n || '').replace(/\s+/g, ' ').trim();
+    s = s.replace(/^（[^）]*修订[^）]*）\s*/, '').replace(/^\([^)]*修订[^)]*\)\s*/, '');
+    return s.replace(/^(义务教育教科书|普通高中教科书|普通高中课程标准实验教科书|义务教育课程标准实验教科书|教科书)\s*[·•]?\s*/, '').trim() || String(n || '');
+  }
+  function rotate(im) {
+    if (im.dataset.rot) { im.style.visibility = 'hidden'; return; }
+    im.dataset.rot = '1';
+    var m = im.src.match(/https:\/\/(r\d)-ndr\.ykt\.cbern\.com\.cn/);
+    if (!m) { im.style.visibility = 'hidden'; return; }
+    im.src = im.src.replace('//r' + m[1] + '-ndr.', '//r' + ({'1':'2','2':'3','3':'1'}[m[1]] || '1') + '-ndr.');
+  }
+  function card(r) {
+    var a = document.createElement('a');
+    a.className = 'bk';
+    a.href = ENTRY + encodeURIComponent(r.id) + '&catalogType=tchMaterial&subCatalog=tchMaterial';
+    a.target = '_blank'; a.rel = 'noopener noreferrer';
+    a.title = '在智慧中小学官网打开「' + clean(r.n) + '」';
+    var cv = document.createElement('span'); cv.className = 'cv';
+    if (r.c) {
+      var im = document.createElement('img');
+      im.loading = 'lazy'; im.decoding = 'async'; im.referrerPolicy = 'no-referrer';
+      im.alt = ''; im.src = r.c;
+      im.addEventListener('error', function () { rotate(im); });
+      cv.appendChild(im);
+    }
+    var ov = document.createElement('span'); ov.className = 'ov'; ov.textContent = '在官网打开预览';
+    cv.appendChild(ov);
+    var cap = document.createElement('span'); cap.className = 'cap';
+    var b = document.createElement('b'); b.textContent = clean(r.n);
+    var sm = document.createElement('small');
+    sm.textContent = [r.p, r.v && r.v !== '全部' ? r.v : '', r.s, r.g].filter(Boolean).join(' · ');
+    cap.appendChild(b); cap.appendChild(sm); a.appendChild(cv); a.appendChild(cap);
+    return a;
+  }
+  function append() {
+    var frag = document.createDocumentFragment();
+    for (var i = shown; i < Math.min(rows.length, shown + CHUNK); i++) frag.appendChild(card(rows[i]));
+    shown = Math.min(rows.length, shown + CHUNK);
+    $('#grid').appendChild(frag);
+    $('#btnMore').hidden = shown >= rows.length;
+    $('#btnMore').textContent = '再看一些 · 还剩 ' + (rows.length - shown) + ' 本';
+  }
+  function doRender(q) {
+    if (!CAT) return;
+    var text = String(q || '').trim().toLowerCase();
+    var toks = text.split(/[\s·•,，、]+/).filter(Boolean);
+    var cn = {'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+    var scored = [];
+    for (var i = 0; i < CAT.rows.length; i++) {
+      var r = CAT.rows[i];
+      if (!text) { if (scored.length < 400) scored.push({r:r, sc:0}); continue; }
+      var hay = [r.n, r.s, r.v, r.p, r.g, r.id].join(' ').toLowerCase();
+      var ok = true, sc = 0;
+      for (var j = 0; j < toks.length; j++) {
+        if (hay.indexOf(toks[j]) < 0) { ok = false; break; }
+        if (String(r.n).toLowerCase().indexOf(toks[j]) >= 0) sc += 4;
+        if (String(r.s).toLowerCase().indexOf(toks[j]) >= 0) sc += 3;
+      }
+      if (ok) scored.push({r:r, sc:sc});
+    }
+    scored.sort(function (a, b) {
+      if (b.sc !== a.sc) return b.sc - a.sc;
+      var pr = function (x) { return x.r.p === '小学' ? 0 : x.r.p === '初中' ? 1 : x.r.p === '高中' ? 2 : 9; };
+      if (pr(a) !== pr(b)) return pr(a) - pr(b);
+      var gk = function (x) { var m = String(x.r.g || '').match(/[一二三四五六七八九]/); return m ? cn[m[0]] : 99; };
+      if (gk(a) !== gk(b)) return gk(a) - gk(b);
+      var tk = function (x) { return String(x.r.n || '').indexOf('上册') >= 0 ? 0 : String(x.r.n || '').indexOf('下册') >= 0 ? 1 : 2; };
+      return tk(a) - tk(b) || String(a.r.n).localeCompare(String(b.r.n), 'zh');
+    });
+    rows = scored.map(function (x) { return x.r; });
+    shown = 0;
+    $('#grid').innerHTML = '';
+    $('#demoCount').innerHTML = '共 <b>' + rows.length + '</b> 本' + (rows.length > 400 ? '（展示前 400 本，可缩小关键词）' : '');
+    $('#demoEmpty').hidden = rows.length > 0;
+    append();
+  }
+  $('#demoForm').addEventListener('submit', function (e) { e.preventDefault(); doRender($('#demoQ').value); });
+  Array.prototype.forEach.call(document.querySelectorAll('.dchip'), function (b) {
+    b.addEventListener('click', function () { $('#demoQ').value = b.dataset.q; doRender(b.dataset.q); });
+  });
+  $('#btnMore').addEventListener('click', append);
+  $('#btnDemo').addEventListener('click', function () { $('#demo').scrollIntoView({ behavior: 'smooth' }); });
+  $('#btnNavDemo').addEventListener('click', function () { $('#demo').scrollIntoView({ behavior: 'smooth' }); });
+  window.addEventListener('scroll', function () { $('.top').classList.toggle('scrolled', window.scrollY > 6); }, { passive: true });
+  fetch('catalog.json').then(function (r) { return r.json(); }).then(function (j) {
+    CAT = j;
+    $('#libMeta').textContent = '已收录 ' + CAT.c + ' 本 · 书单版本 ' + CAT.v;
+    doRender('');
+  });
+});
+</script>
 </body>
 </html>
